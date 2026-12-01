@@ -43,10 +43,13 @@ def ab(c,s,t,al,be,d):
  if t>=40:return 0
  mv=gen(c,s)
  if not mv:return-8000-d
- if not d:return ev(c,s)*(41-t)//10
+ if not d:
+  q=[x for x in mv if x[2]]
+  if q:mv=q
+  else:v=ev(c,s)*(40-t)//40;return v or (v>0)-(v<0)
  v=-INF
  for pa,cc,g in sorted(mv,key=lambda m:(-m[2],((m[0][-1]>>3)-(m[0][0]>>3))*(1 if m[1][m[0][-1]]>0 else-1))):
-  r=-ab(cc,not s,0 if g else t+1,-be,-al,d-1)
+  r=-ab(cc,not s,0 if g else t+1,-be,-al,d-1 if d else 0)
   if r>v:v=r
   if v>al:al=v
   if al>=be:break
@@ -56,13 +59,14 @@ def pick(c,s,t,bud):
  if len(mv)<2:return mv[0][0]if mv else[]
  C[0]=bud;bm=mv[0][0];d=1
  try:
-  while d<=10:
-   al=-INF
+  while d<=12:
+   al=-INF;pb=bm
    for pa,cc,g in sorted(mv,key=lambda m:(-m[2],((m[0][-1]>>3)-(m[0][0]>>3))*(1 if m[1][m[0][-1]]>0 else-1))):
     r=-ab(cc,not s,0 if g else t+1,-INF,-al,d-1)
     if r>al:al=r;bm=pa
+   pb=bm
    d+=1
- except X:pass
+ except X:bm=pb
  return bm
 TB=[]
 for i in range(64):
@@ -73,30 +77,29 @@ for i in range(64):
    u[0]=(r+a)*8+f+b
    if 0<=r+2*a<8 and 0<=f+2*b<8:u[1]=(r+2*a)*8+f+2*b
   TB.append(u)
-PM=[min(i%8,7-i%8)+(i//8)*2+(3 if i<8 else 0)for i in range(64)]
-KP=[min(i%8,7-i%8)+min(i//8,7-i//8)for i in range(64)]
+PM=[-1, 0, 8, 0, 4, 0, 8, -1, -1, 0, 0, 0, 0, 0, 0, -1, 1, 2, 5, 5, 5, 5, 2, 1, 3, 4, 7, 7, 7, 7, 4, 3, 6, 7, 10, 10, 10, 10, 7, 6, 10, 11, 14, 14, 14, 14, 11, 10, 15, 16, 16, 16, 16, 16, 16, 15, -1, 0, 0, 0, 0, 0, 0, -1]
+KP=[-6, -3, 0, 3, 3, 0, -3, -6, -3, 0, 3, 6, 6, 3, 0, -3, 0, 3, 6, 9, 9, 6, 3, 0, 3, 6, 9, 12, 12, 9, 6, 3, 3, 6, 9, 12, 12, 9, 6, 3, 0, 3, 6, 9, 9, 6, 3, 0, -3, 0, 3, 6, 6, 3, 0, -3, -6, -3, 0, 3, 3, 0, -3, -6]
 ENV=os.environ.get("MAKEFUN_ENV_URL")
 if ENV:
  def P(p,b):
   r=U.Request(ENV+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
   try:return json.load(U.urlopen(r))
   except UE.HTTPError as e:sys.exit(f"{p} {e.code} {e.read()[:200]}")
- POOL=80000000;G=0
+ POOL=44000000
  while True:
   g=P("/game",{})
   if g["status"]=="done":break
   while g["status"]=="your_move":
-   if g["game"]!=G:G=g["game"];GP=1500000
    c=[0]*64;ps=g["position"].split()
    for i,ch in enumerate(ps[0]):
     r=i//4
     v=".bBwW".find(ch)
     if v>=0:c[r*8+(i%4)*2+r%2]=[0,-1,-2,1,2][v]
    s=ps[1]=="b"
-   bud=max(25000,min(900000,GP,POOL//(1+(g["games"]-g["game"])*10)))
+   bud=min(600000,max(60000,POOL//(g["games"]-g["game"]+1)//6))
    m=pick(c,s,g["no_capture_plies"],bud)
    print("DBG",g["game"],g["position"],s,bud-C[0],"".join(F[x%8]+str(x//8+1)for x in m),file=sys.stderr)
-   u=max(0,bud-C[0]);POOL-=u;GP-=u
+   POOL-=max(0,bud-C[0])
    g=P("/move",{"game":g["game"],"move":"".join(F[x%8]+str(x//8+1)for x in m)})
   print(f"game {g['game']}: {g['outcome']} by {g['reason']} pool {POOL} left {g.get('clock_left_ms')}",file=sys.stderr)
  print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost",file=sys.stderr)
