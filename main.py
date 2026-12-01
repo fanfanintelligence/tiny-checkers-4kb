@@ -81,21 +81,22 @@ if ENV:
   r=U.Request(ENV+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
   try:return json.load(U.urlopen(r))
   except UE.HTTPError as e:sys.exit(f"{p} {e.code} {e.read()[:200]}")
- POOL=16000000
+ POOL=80000000;G=0
  while True:
   g=P("/game",{})
   if g["status"]=="done":break
   while g["status"]=="your_move":
+   if g["game"]!=G:G=g["game"];GP=1500000
    c=[0]*64;ps=g["position"].split()
    for i,ch in enumerate(ps[0]):
     r=i//4
     v=".bBwW".find(ch)
     if v>=0:c[r*8+(i%4)*2+r%2]=[0,-1,-2,1,2][v]
-   s=ps[1]=="b";n=sum(1 for x in c if x)
-   bud=max(2500,min(400000,POOL//(1+int((g["games"]-g["game"])*45*n/24+n*2))))
+   s=ps[1]=="b"
+   bud=max(25000,min(900000,GP,POOL//(1+(g["games"]-g["game"])*10)))
    m=pick(c,s,g["no_capture_plies"],bud)
    print("DBG",g["game"],g["position"],s,bud-C[0],"".join(F[x%8]+str(x//8+1)for x in m),file=sys.stderr)
-   POOL-=max(0,bud-C[0])
+   u=max(0,bud-C[0]);POOL-=u;GP-=u
    g=P("/move",{"game":g["game"],"move":"".join(F[x%8]+str(x//8+1)for x in m)})
   print(f"game {g['game']}: {g['outcome']} by {g['reason']} pool {POOL} left {g.get('clock_left_ms')}",file=sys.stderr)
  print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost",file=sys.stderr)
