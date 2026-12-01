@@ -1,35 +1,36 @@
 # tiny-checkers-4kb
 
-A full English-checkers engine in under 4096 bytes of stdlib Python,
-built for the [make.fun](https://make.fun) bounty
+A complete English draughts (checkers) engine in one stdlib-only Python file,
+under 4096 bytes, built for the make.fun bounty
 ["The strongest checkers engine in 4 KB of Python"](https://make.fun/bounty/tiny-checkers-01-run-20261201).
 
-## The engine — `main.py`
+## How it plays
 
-`main.py` is the whole engine. It speaks the competition protocol
-(`/game`, `/move`) and plays the house ladder:
+- **Move generation** — a 64-square step/jump table (`TT`) drives `gen()`.
+  Captures are compulsory; multi-jumps are extended recursively by `jm()`,
+  so every jump sequence on the board is enumerated, including king flights.
+- **Search** — `ab()` is negamax with fail-soft alpha-beta. Leaves are never
+  evaluated while a capture is owed: at depth zero the search narrows to
+  captures only (a capture-forcing quiescence), so lines end on quiet
+  positions, not in the middle of a trade.
+- **Time control** — `pick()` iterates deepening from depth 1 upward under a
+  fixed per-move *node* budget (never a wall clock, per the determinism
+  rule). If the budget dies mid-iteration, the best move of the last
+  fully-completed depth is kept — a partial scan can only ever upgrade the
+  move, never downgrade it.
+- **Trial budget** — a per-trial node pool (`POOL`) is shared across games
+  and rebalanced every move: early games pay the same rate the server proved
+  it can afford inside the 10-second-per-move and 360-second-per-trial
+  envelope, and the last games of a trial get a rising share for deep
+  endgames.
 
-- Board: flat 64-int list (`-1/-2` black man/king, `+1/+2` white).
-- Movegen: full English rules — mandatory captures, multi-jump piece
-  lists, crowning ends a jump run, kings move both ways.
-- Search: iterative-deepening alpha-beta (to 12 plies) with a
-  capture-quiescence tail — a leaf with a forced jump left unplayed is
-  never evaluated, like the house engines. Ordering: capture gain, then
-  forward progress. Deterministic per-trial node budget, never a wall
-  clock, so replays reproduce exactly.
-- Eval: material plus compact positional tables (man advancement and
-  back-rank guard, king centerness), scaled down as the 40-ply
-  no-capture draw approaches.
+## Protocol
 
-## Running
+Speaks the bounty's env protocol: polls `POST /game`, parses the compact
+`position` string into a `[-1,1]`/`[-2,2]` board array, answers with
+`POST /move` using algebraic move strings (`a1b3`, `f2d4b2f6`-style paths).
+Diagnostics go to stderr.
 
-    MAKEFUN_ENV_URL=http://<env-host>:<port> python3 main.py
+## License
 
-## Testing
-
-The move generator was fuzzed against an independently written
-reference generator over random self-play positions from both sides
-(mismatches: 0), and the engine was duelled offline against house-style
-alpha-beta ladders played from real three-move ballot openings.
-
-MIT license.
+MIT — see `LICENSE`.
